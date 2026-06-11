@@ -1,0 +1,46 @@
+{{- if eq (include "artifusion.ghproxy.active" .) "true" }}
+{{/*
+GitHub Packages redirect-following proxy.
+
+GitHub Packages (maven.pkg.github.com) answers Maven GETs with a 302 (Content-Type
+text/html) redirecting to a signed objects.githubusercontent.com blob URL. Reposilite's
+proxy client rejects any non-2xx / text/html response and does NOT follow redirects, so
+private GitHub Packages Maven artifacts return 404. This nginx sidecar performs the redirect
+follow on Reposilite's behalf and returns a clean 200, which Reposilite accepts.
+*/}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "artifusion.ghproxy.serviceName" . }}-config
+  labels:
+    {{- include "artifusion.ghproxy.labels" . | nindent 4 }}
+data:
+  default.conf.template: |
+    server {
+        listen 8080;
+        # Cluster DNS — needed to resolve the signed-blob redirect host at runtime
+        resolver {{ .Values.ghproxy.resolver }} valid=30s ipv6=off;
+
+        location = /healthz { return 200 "ok\n"; }
+
+        # First hop: forward to GitHub Packages with the bot token.
+        # GitHub answers 302 (text/html) -> intercept and follow it.
+        location / {
+            proxy_pass https://maven.pkg.github.com;
+            proxy_set_header Host maven.pkg.github.com;
+            proxy_set_header Authorization "Bearer ${GH_TOKEN}";
+            proxy_ssl_server_name on;
+            proxy_intercept_errors on;
+            error_page 301 302 307 308 = @follow;
+        }
+
+        # Second hop: fetch the signed blob (no auth; signature is in the query).
+        # Returns 200 + real content-type, which Reposilite accepts.
+        location @follow {
+            set $loc $upstream_http_location;
+            proxy_ssl_server_name on;
+            proxy_set_header Authorization "";
+            proxy_pass $loc;
+        }
+    }
+{{- end }}

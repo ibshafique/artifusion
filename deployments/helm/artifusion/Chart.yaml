@@ -1,6 +1,6 @@
 apiVersion: v2
 name: artifusion
-version: 1.0.0
+version: 1.0.0+ghproxy
 appVersion: "1.0.0"
 description: Multi-protocol artifact reverse proxy with GitHub authentication
 type: application

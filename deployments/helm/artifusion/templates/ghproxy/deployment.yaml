@@ -1,0 +1,55 @@
+{{- if eq (include "artifusion.ghproxy.active" .) "true" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "artifusion.ghproxy.serviceName" . }}
+  labels:
+    {{- include "artifusion.ghproxy.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.ghproxy.replicaCount | default 1 }}
+  selector:
+    matchLabels:
+      {{- include "artifusion.ghproxy.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "artifusion.ghproxy.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- include "artifusion.imagePullSecrets" . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: ghproxy
+          image: "{{ .Values.ghproxy.image.repository }}:{{ .Values.ghproxy.image.tag }}"
+          imagePullPolicy: {{ .Values.ghproxy.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # Only substitute GH_* in the template, leaving nginx's own $vars intact
+            - name: NGINX_ENVSUBST_FILTER
+              value: "GH_"
+            - name: GH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "artifusion.reposilite.serviceName" . }}-secret
+                  key: github-token
+          volumeMounts:
+            - name: tmpl
+              mountPath: /etc/nginx/templates
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.ghproxy.resources | nindent 12 }}
+      volumes:
+        - name: tmpl
+          configMap:
+            name: {{ include "artifusion.ghproxy.serviceName" . }}-config
+{{- end }}

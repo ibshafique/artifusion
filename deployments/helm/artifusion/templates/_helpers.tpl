@@ -236,6 +236,32 @@ Service names
 {{- printf "%s-verdaccio" (include "artifusion.fullname" .) | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
+{{- define "artifusion.ghproxy.serviceName" -}}
+{{- printf "%s-ghproxy" (include "artifusion.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- define "artifusion.ghproxy.labels" -}}
+{{ include "artifusion.labels" . }}
+app.kubernetes.io/component: ghproxy
+{{- end }}
+
+{{- define "artifusion.ghproxy.selectorLabels" -}}
+{{ include "artifusion.selectorLabels" . }}
+app.kubernetes.io/component: ghproxy
+{{- end }}
+
+{{/*
+Whether the GitHub Packages redirect-following proxy should be active.
+Requires: ghproxy enabled, reposilite enabled, an org configured, and a github token.
+*/}}
+{{- define "artifusion.ghproxy.active" -}}
+{{- if and .Values.ghproxy.enabled .Values.reposilite.enabled .Values.artifusion.config.github.required_org .Values.secrets.github.token -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end }}
+
 {{/*
 Normalize imagePullSecrets to support both string and object formats
 Usage: {{ include "artifusion.imagePullSecrets" . | nindent 8 }}

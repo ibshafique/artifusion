@@ -462,6 +462,35 @@ reposilite:
     type: ClusterIP
     port: 8080
 
+## @section GitHub Packages Maven proxy (ghproxy)
+## Optional nginx sidecar that follows GitHub Packages' 302 redirects so Reposilite can
+## serve private maven.pkg.github.com artifacts. Without it, private GitHub Packages Maven
+## artifacts return 404 (Reposilite does not follow the redirect). Off by default.
+## Requires: secrets.github.token (read:packages) and artifusion.config.github.required_org.
+ghproxy:
+  ## @param ghproxy.enabled Enable the GitHub Packages redirect-following proxy
+  enabled: false
+
+  ## @param ghproxy.resolver Cluster DNS resolver IP (needed to resolve the signed-blob host)
+  ## k3s/most clusters: 10.43.0.10 (kube-dns clusterIP). Set to your cluster's CoreDNS IP.
+  resolver: "10.43.0.10"
+
+  ## @param ghproxy.replicaCount Number of ghproxy replicas
+  replicaCount: 1
+
+  image:
+    repository: nginx
+    tag: "1.27-alpine"
+    pullPolicy: IfNotPresent
+
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
 ## @section Verdaccio parameters
 ## verdaccio/verdaccio - NPM registry cache
 

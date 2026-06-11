@@ -1,0 +1,17 @@
+{{- if eq (include "artifusion.ghproxy.active" .) "true" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "artifusion.ghproxy.serviceName" . }}
+  labels:
+    {{- include "artifusion.ghproxy.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "artifusion.ghproxy.selectorLabels" . | nindent 4 }}
+  ports:
+    - port: 8080
+      targetPort: http
+      protocol: TCP
+      name: http
+{{- end }}

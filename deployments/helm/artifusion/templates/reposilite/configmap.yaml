@@ -69,7 +69,21 @@ data:
             "storagePolicy": "PRIORITIZE_UPSTREAM_METADATA",
             "metadataMaxAge": 0,
             "proxied": [
-              {{- if .Values.artifusion.config.github.required_org }}
+              {{- if eq (include "artifusion.ghproxy.active" .) "true" }}
+              {
+                {{/* Routed through the redirect-following ghproxy sidecar: GitHub Packages
+                     answers Maven GETs with a 302 to a signed blob that Reposilite won't
+                     follow. The sidecar follows it and injects the bot token, so Reposilite
+                     sees a plain 200. Any org repo path works (GitHub serves org-wide). */}}
+                "reference": "http://{{ include "artifusion.ghproxy.serviceName" . }}:8080/{{ .Values.artifusion.config.github.required_org }}/{{ .Values.artifusion.config.github.required_org }}/",
+                "store": true,
+                "allowedGroups": [],
+                "allowedExtensions": [],
+                "connectTimeout": 3,
+                "readTimeout": 15,
+                "httpProxy": ""
+              },
+              {{- else if .Values.artifusion.config.github.required_org }}
               {
                 "reference": "https://maven.pkg.github.com/{{ .Values.artifusion.config.github.required_org }}/*/",
                 "store": true,
